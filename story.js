@@ -50,3 +50,22 @@ const STORY = {
  {"word": "banana", "icon": "🍌", "also": ["bananas"], "next": "recap", "react": "Squish, squish! Next time, {name} will sleep early."},
  {"word": "carrot", "icon": "🥕", "also": ["carrots"], "next": "recap", "react": "Crunch, crunch! Next time, {name} will sleep early."}]}
 };
+
+// This book's folders, and what is happening in each picture.
+const BOOK = {
+  id: 'day', audio: 'audio/v2', hints: 'audio/hints',
+  draw({id, word, s, opt, evening}){
+    const night = id.startsWith('night'), riding = opt && id === 'travel';
+    const who = opt?.who || s.who, mood = opt?.mood;
+    const sad = mood === 'upset' || mood === 'sad' || (night && word === 'plays');
+    return {
+      who, mood, sad, place: night ? 'bedroom' : s.place,
+      evening: night || (evening && id !== 'sleepy'),
+      asleep: (id === 'wake' && !word) || (night && word === 'sleeps'),
+      act: !opt || sad ? 'idle' : riding ? 'bounce' : 'cheer',
+      dx: who ? -55 : 0, lift: riding ? -25 : 0,
+      front: !opt || id === 'wake' ? '' : riding ? emo(opt.icon, 140, 232, 105, 'enter')
+        : night ? emo(word === 'sleeps' ? '💤' : '🎮', 250, 130, 60, 'enter party') : emo(opt.icon, 215, 215, 55, 'enter party'),
+    };
+  },
+};

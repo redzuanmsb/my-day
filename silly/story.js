@@ -38,3 +38,27 @@ const STORY = {
  {"word":"happy","icon":"😄","next":"recap","react":"Hooray! What a super silly day!"},
  {"word":"sleepy","icon":"😴","next":"recap","react":"Yaaawn. Good night, {name}."}]}
 };
+
+// This book's folders, and what is happening in each picture.
+const ACT = {wake:'stretch', breakfast:'munch', brush:'scrub', bath:'splash', dress:'shake', ride:'bounce', jungle:'run', space:'float', party:'cheer', dance:'boogie', pizza:'jump', end:'wave'};
+const VISITORS = ['🐢','🦆','🐝','👻','🦄','🐙','🐸','🛸'];
+const BOOK = {
+  id: 'silly', audio: 'audio', hints: '../audio/hints',
+  draw({id, word, opt, recap}){
+    if(!opt) return {};
+    const icon = opt.icon;
+    let front = '', worn = '', lift = 0;
+    if(id === 'wake') front = emo(word === 'morning' ? '🐓' : '🦉', 285, 180, 80, 'enter hop');
+    else if(id === 'brush') front = emo(icon, 200, 185, 60, 'brushing');
+    else if(id === 'bath') front = '<path d="M75 185h150l-14 50H89z" fill="#fff" stroke="#7b5cd6" stroke-width="5"/>' + [95,125,155,185,205].map((x,i) => emo(icon, x, 195 - i%2*10, 34, 'hop', i*.15)).join('');
+    else if(id === 'dress') worn = emo(icon, 150, 108, 62, 'enter wiggle');
+    else if(id === 'ride') front = emo(icon, 170, 238, 100, 'hop'), lift = -40;
+    else if(id === 'dance') front = emo(icon, 60, 195, 75, 'wiggle') + emo(icon, 285, 195, 85, 'hop') + emo(icon, 355, 195, 60, 'wiggle', .4);
+    else if(id === 'pizza') front = emo('🍕', 285, 215, 130, 'enter') + [250,285,315].map((x,i) => emo(icon, x, 160 + i%2*25, 36, 'hop', i*.2)).join('');
+    else if(id === 'end') front = [60,290,350].map((x,i) => emo(word === 'happy' ? '🎉' : '💤', x, 170 - i*35, 50, 'party', i*.3)).join('');
+    else front = emo(icon, 290, 195, 90, 'enter party');
+    // Sometimes a surprise visitor wanders past.
+    if(Math.random() < .6) front += `<g class="visitor"><text x="0" y="${60 + Math.random() * 60}" font-size="40">${VISITORS[Math.random() * VISITORS.length | 0]}</text></g>`;
+    return {front, worn, lift, grin: true, asleep: word === 'sleepy', act: recap ? 'cheer' : ACT[id]};
+  },
+};
