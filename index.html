@@ -24,6 +24,7 @@
   small{display:block;color:#6b6480;font-size:.8rem;margin-top:16px}
   ol{text-align:left}
   [hidden]{display:none!important}
+  li.now{background:#ffe79a;border-radius:8px}
   body{background:linear-gradient(135deg,#fff1b8,#ffd3e8,#cdeaff,#d9ffd6);background-size:300% 300%;animation:bg 14s ease infinite alternate;min-height:100vh}
   h1{font-size:2.2rem;color:#7b5cd6;text-shadow:3px 3px 0 #ffd23f;animation:float 3s ease-in-out infinite}
   #art{border:6px solid #fff;border-radius:26px;box-shadow:0 10px 24px #2b244033}
@@ -121,7 +122,7 @@
     <button id="hear">🔊 Hear it</button>
   </div>
   <p id="say" role="status"></p>
-  <div class="row"><button id="again" hidden>🔊 Again</button><button class="main" id="next" hidden>Next ➜</button></div>
+  <div class="row"><button id="again" hidden>🔊 Again</button><button id="story" hidden>📖 Read my story</button><button class="main" id="next" hidden>Next ➜</button></div>
   <small>Tap the picture for a silly trick! Grown-ups: the microphone uses your browser's speech service, which may send audio to the browser company. Tapping a word works without the microphone. This page saves no audio. Reading voice: Chatterbox by Resemble AI (MIT).</small>
 </main>
 <script src="story.js"></script>
@@ -231,23 +232,35 @@ player.defaultPlaybackRate = PACE;
 let unlocked = false;
 const talking = on => $('art').classList.toggle('talking', on);
 player.onplaying = () => talking(true);
-player.onpause = player.onended = () => talking(false);
-function hush(){ window.speechSynthesis?.cancel(); player.pause(); talking(false); }
+let after = null; // what to do when the current line finishes
+player.onpause = () => talking(false);
+player.onended = () => { talking(false); const next = after; after = null; next?.(); };
+function hush(){ after = null; mark(-1); window.speechSynthesis?.cancel(); player.pause(); talking(false); }
 function clipPath(key){
   const [id, word] = key.split('-'), s = STORY[id];
   const text = s.before + s.after + (word ? s.options.find(o => o.word === word).react : '');
   return text.includes('{name}') ? `audio/v2/${state.name.toLowerCase()}/${key}.mp3` : `audio/v2/${key}.mp3`;
 }
-function play(key){ unlocked = true; player.src = clipPath(key); player.playbackRate = PACE; player.play().catch(e => { talking(false); if(e.name === 'NotSupportedError') deviceVoice(key); }); }
+function play(key, done = null){ after = done; unlocked = true; player.src = clipPath(key); player.playbackRate = PACE; player.play().catch(e => { talking(false); if(e.name === 'NotSupportedError') deviceVoice(key, done); }); }
 // Stand-in for a line that has no recording yet.
-function deviceVoice(key){
+function deviceVoice(key, done){
   const [id, word] = key.split('-'), s = STORY[id];
   const u = new SpeechSynthesisUtterance(word ? `${sentence(s, word)} ${fill(s.options.find(o => o.word === word).react)}`
     : fill(`${s.before} … ${s.after === '.' ? '' : s.after + ' '}${s.options[0].word}, or ${s.options[1].word}?`));
-  u.lang = 'en-US'; u.rate = .65; window.speechSynthesis?.speak(u);
+  u.lang = 'en-US'; u.rate = .65;
+  u.onend = () => { if(done && after === done){ after = null; done(); } }; window.speechSynthesis?.speak(u);
 }
 // Phones only allow later playback if the player was first started by a tap.
 function unlock(){ if(unlocked) return; unlocked = true; player.src = clipPath('wake'); player.muted = true; player.play().then(() => { player.pause(); player.muted = false; }).catch(() => player.muted = false); }
+
+// Highlight one line of the recap (-1 for none).
+function mark(n){ document.querySelectorAll('#sentence li').forEach((li, i) => li.classList.toggle('now', i === n)); }
+// Read the child's own story, one recorded line after another.
+function readStory(i = 0){
+  if(i === 0) hush();
+  mark(i < state.keys.length ? i : -1);
+  if(i < state.keys.length) play(state.keys[i], () => readStory(i + 1));
+}
 
 function confetti(){
   for(let i = 0; i < 28; i++){
@@ -269,6 +282,7 @@ function render(){
   $('choices').innerHTML = ''; $('choices').classList.remove('nudge');
   $('controls').hidden = recap;
   $('next').hidden = !recap && !state.chosen;
+  $('story').hidden = !recap || state.keys?.length !== state.picks.length;
   $('next').textContent = recap ? 'Play again ↺' : 'Next ➜';
   $('say').textContent = '';
   $('again').hidden = recap || !state.chosen;
@@ -342,6 +356,8 @@ $('mic').onclick = () => {
 
 $('hear').onclick = () => { stopListening(); play(state.scene); };
 
+$('story').onclick = () => readStory();
+
 $('again').onclick = () => play(`${state.scene}-${state.chosen}`);
 
 $('next').onclick = () => {
@@ -349,6 +365,7 @@ $('next').onclick = () => {
   const s = STORY[state.scene];
   state.done.push(sentence(s, `<b>${state.chosen}</b>`));
   state.picks.push(state.chosen);
+  (state.keys ||= []).push(`${state.scene}-${state.chosen}`);
   state.last = s === STORY[state.scene] ? state.scene : state.last;
   state.scene = findOpt(state.chosen).next;
   state.chosen = null;
